@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TraceFork · 双曲线取数</title>
+    <style>
+      /* design.css */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true">
+          <rect x="1" y="1" width="42" height="42" rx="22" fill="#104e42" />
+          <g fill="none" stroke-width="3" stroke-linecap="round">
+            <path stroke="#f9bb76" d="M9 14C20 14 24 30 35 30" />
+            <path stroke="#e7ffdd" d="M9 30C20 30 24 14 35 14" />
+          </g></svg
+        >TraceFork
+      </div>
+      <span class="subtitle">双曲线取数</span>
+      <button id="demo">重置示例</button>
+      <button class="dark" id="open">
+        <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true">
+          <path
+            d="M1 2h6l2 2h8v12H1zm0 5h16"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          /></svg
+        >导入 PNG
+      </button>
+      <input type="file" id="file" accept=".png" hidden />
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <div class="eyebrow"><i></i> CURVE DIGITIZER　/　01</div>
+          <h1>交叉之后，哪条是 <em>A</em>？</h1>
+          <p>从黑白图提取两列数据。首段上方曲线记作 A，重叠和缺失处留空。</p>
+        </div>
+        <div class="actions">
+          <button id="report">核对记录</button
+          ><button id="csv" class="dark">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              stroke="currentColor"
+              stroke-width="1.6"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M9 1v11M4 7l5 5 5-5M2 12v4h14v-4" /></svg
+            >导出 CSV
+          </button>
+        </div>
+      </div>
+      <div id="notice" role="status"></div>
+      <div class="workspace">
+        <section class="plot">
+          <div class="title">
+            <div><strong id="name"></strong><span id="dimensions"></span></div>
+            <div class="tabs">
+              <button id="raw" aria-pressed="false">原图</button
+              ><button id="trace" aria-pressed="true">识别结果</button>
+            </div>
+          </div>
+          <div class="stats">
+            <div><b id="readable">—</b>可读列</div>
+            <div><b id="uncertain">—</b>待核对列</div>
+            <div><b id="gaps">—</b>留空列</div>
+            <div><b id="count">—</b>可见区段</div>
+          </div>
+          <div class="graph">
+            <div class="yaxis" id="ys"></div>
+            <div id="plane">
+              <canvas id="source"></canvas><canvas id="view" aria-label="点选曲线区段"></canvas>
+              <div id="tip" hidden></div>
+            </div>
+            <div class="xaxis" id="xs"></div>
+          </div>
+          <div class="legend">
+            <span><i></i>曲线 A</span><span><i></i>曲线 B</span><span><i></i>待核对</span
+            ><span><i></i>选中区段</span>
+          </div>
+          <div class="ruler">
+            <div><b>区段导航</b><small>点选任一区段核对</small></div>
+            <div id="segments"></div>
+          </div>
+        </section>
+        <aside>
+          <div class="eyebrow">IDENTITY CHECK</div>
+          <div class="sideTitle">
+            <h2>建议先看</h2>
+            <button id="focus">—</button>
+          </div>
+          <p id="suggest"></p>
+          <div class="review">
+            <div class="row">
+              <select id="selected" aria-label="选择区段"></select
+              ><span id="state"></span>
+            </div>
+            <canvas id="detail" aria-label="当前区段两条曲线的放大对照"></canvas>
+            <div class="row caption"><span id="topLine"></span><span id="bottomLine"></span></div>
+            <div class="choice">
+              <button id="top">A 在上方</button><button id="bottom">A 在下方</button>
+            </div>
+            <p id="evidence"></p>
+          </div>
+          <div class="cost">
+            <div class="row"><span>当前最优代价</span><b id="score">—</b></div>
+            <div class="row"><span>保留方案上限</span><b id="ceiling">—</b></div>
+          </div>
+          <div class="tools">
+            <button id="clear">撤销本段标注</button><button id="all">清除全部标注</button>
+          </div>
+        </aside>
+      </div>
+      <section class="settings">
+        <div>
+          <h3>坐标标定</h3>
+          <div class="axes">
+            <label>X 左<input type="number" id="x0" step="any" value="0" /></label>
+            <label>X 右<input type="number" id="x1" step="any" value="60" /></label>
+            <label>Y 下<input type="number" id="y0" step="any" value="0" /></label>
+            <label>Y 上<input type="number" id="y1" step="any" value="100" /></label>
+          </div>
+          <small>按裁剪区首末像素中心标定两条线性坐标轴。</small>
+        </div>
+        <div>
+          <label for="budget">额外代价预算 <output id="tol"></output></label
+          ><input type="range" id="budget" min="0" max="350" step="5" value="100" />
+          <small>允许总分高于最优解的幅度。越大，保留的解释越多。</small>
+        </div>
+        <div>
+          <label for="threshold">灰度阈值 <output id="th"></output></label
+          ><input type="range" id="threshold" min="25" max="245" value="144" />
+          <small>深色线、浅色底。调节会重新分段并清除标注。</small>
+        </div>
+      </section>
+      <details>
+        <summary>读图假设、代价与导出说明</summary>
+        <p>
+          请使用恰好两条单值深色实线的图。导入后拖框裁掉坐标轴、文字和图例。仅提取每列刚好有两段连续深色像素的区段。单段、空白、第三段和不足四列的短区段会留空。工具无法识别恰好替代了一条曲线的杂线，或两个像素之间未显现的交叉。
+        </p>
+        <p>
+          每个可见区段内，假设上下关系保持不变。相邻区段用端点直线外推误差评分，求整张图代价最小的连接方案。若总分不超过预算上限的方案对某段的上下归属有分歧，该段标记待核对。代价是几何评分，不代表概率。人工标注优先，必要时上限提高到满足标注的最小分数。
+        </p>
+        <p>
+          CSV 逐列保存候选 A、B 数值，ambiguous 行另列 A
+          的可替代值。不同位置的替代值未必能在同一个方案内同时成立。gap 行仅保存横坐标和缺失状态。JSON
+          另存标注、评分和分段位置。请结合原图或原始实验记录核对。
+        </p>
+      </details>
+      <footer>TRACEFORK　 /　 LOCAL ONLY<span>仅在本机处理 · 无需联网</span></footer>
+    </main>
+    <dialog id="crop">
+      <div class="row">
+        <h2>框选绘图区</h2>
+        <button id="cancel">取消</button>
+      </div>
+      <p>在图上拖动，去掉坐标轴、文字和图例。默认使用整张图。</p>
+      <canvas id="cropArea" aria-label="拖动框选绘图区"></canvas>
+      <div class="row">
+        <span id="region"></span><button id="full">全图</button
+        ><button class="dark" id="use">提取曲线</button>
+      </div>
+    </dialog>
+    <script>
+      /* core.js */
+    </script>
+    <script>
+      /* app.js */
+    </script>
+  </body>
+</html>
